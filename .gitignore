@@ -1,0 +1,58 @@
+# ── Python ────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+*.whl
+
+# ── Virtual Environments ──────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+# ── Environment / Secrets ─────────────────────────────────────────────
+.env
+*.env
+!.env.example
+
+# ── ChromaDB (persisted vector store — regenerated on first run) ──────
+data/chroma_db/*
+!data/chroma_db/.gitkeep
+
+# ── Session files (user-specific runtime data) ────────────────────────
+data/sessions/*
+!data/sessions/.gitkeep
+
+# ── Uploaded documents (user content, not code) ──────────────────────
+data/legal_docs/*
+!data/legal_docs/.gitkeep
+
+# ── OS / Editor ──────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# ── Logs ─────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Jupyter ──────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb
+
+# ── Coverage / Testing ───────────────────────────────────────────────
+.coverage
+htmlcov/
+.pytest_cache/

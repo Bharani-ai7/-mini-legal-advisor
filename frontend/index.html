@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Mini Legal Advisor — RAG + MCP</title>
+<meta name="description" content="Context-aware Indian legal assistance powered by RAG and MCP multi-agent AI."/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0c14;--surface:#11141f;--surface2:#181c2e;--border:#1e2540;
+  --accent:#4f6ef7;--accent2:#7c5ce6;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;
+  --text:#e2e8f0;--muted:#64748b;--card:#151929;
+  --gradient:linear-gradient(135deg,#4f6ef7,#7c5ce6);
+}
+html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+/* ── Layout ── */
+.app{display:grid;grid-template-columns:280px 1fr;grid-template-rows:60px 1fr;height:100vh}
+/* ── Header ── */
+header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border);z-index:10}
+.logo{font-size:1.15rem;font-weight:700;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.badge{font-size:.65rem;font-weight:600;padding:2px 8px;border-radius:20px;letter-spacing:.05em}
+.badge-rag{background:rgba(79,110,247,.15);color:#818cf8;border:1px solid rgba(79,110,247,.3)}
+.badge-mcp{background:rgba(124,92,230,.15);color:#a78bfa;border:1px solid rgba(124,92,230,.3)}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:pulse 2s infinite;margin-left:auto}
+.status-label{font-size:.75rem;color:var(--muted)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+/* ── Sidebar ── */
+aside{background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:18px}
+.sidebar-section h3{font-size:.7rem;font-weight:600;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}
+.domain-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.domain-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:.73rem;font-weight:500;padding:7px 6px;border-radius:8px;cursor:pointer;transition:all .2s;text-align:center}
+.domain-btn:hover,.domain-btn.active{background:rgba(79,110,247,.15);border-color:var(--accent);color:#818cf8}
+.quick-btn{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--muted);font-size:.72rem;padding:8px 10px;border-radius:8px;cursor:pointer;text-align:left;transition:all .2s;margin-bottom:5px}
+.quick-btn:hover{background:rgba(79,110,247,.1);color:var(--text);border-color:var(--accent)}
+/* Upload */
+.upload-area{border:2px dashed var(--border);border-radius:10px;padding:16px;text-align:center;cursor:pointer;transition:all .2s}
+.upload-area:hover{border-color:var(--accent);background:rgba(79,110,247,.05)}
+.upload-area input{display:none}
+.upload-icon{font-size:1.6rem;margin-bottom:6px}
+.upload-area p{font-size:.72rem;color:var(--muted)}
+.upload-area span{font-size:.65rem;color:var(--muted)}
+/* ── Chat Panel ── */
+main{display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.chat-area{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}
+/* ── Welcome ── */
+.welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;text-align:center;gap:12px;padding:40px}
+.welcome-icon{font-size:3.5rem}
+.welcome h2{font-size:1.4rem;font-weight:700;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.welcome p{color:var(--muted);font-size:.875rem;max-width:420px;line-height:1.7}
+.welcome-tags{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.welcome-tag{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:4px 12px;font-size:.7rem;color:var(--muted)}
+/* ── Messages ── */
+.msg{display:flex;gap:10px;max-width:85%}
+.msg.user{align-self:flex-end;flex-direction:row-reverse}
+.avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0;align-self:flex-start;margin-top:2px}
+.avatar.ai{background:rgba(79,110,247,.2);border:1px solid rgba(79,110,247,.4)}
+.avatar.user{background:rgba(124,92,230,.2);border:1px solid rgba(124,92,230,.4)}
+.bubble{padding:12px 16px;border-radius:14px;font-size:.875rem;line-height:1.7;max-width:100%}
+.msg.user .bubble{background:var(--gradient);color:#fff;border-radius:14px 4px 14px 14px}
+.msg.ai .bubble{background:var(--card);border:1px solid var(--border);border-radius:4px 14px 14px 14px}
+/* AI response parts */
+.answer-text{white-space:pre-wrap;word-break:break-word}
+.sources-box{margin-top:10px;background:rgba(79,110,247,.06);border:1px solid rgba(79,110,247,.2);border-radius:8px;padding:10px}
+.sources-box h4{font-size:.68rem;font-weight:600;color:#818cf8;letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px}
+.source-item{font-size:.72rem;color:var(--muted);padding:3px 0;border-bottom:1px solid rgba(79,110,247,.1)}
+.source-item:last-child{border-bottom:none}
+.source-item strong{color:var(--text)}
+.confidence-bar{margin-top:10px}
+.conf-header{display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-bottom:4px}
+.conf-track{background:var(--surface2);border-radius:20px;height:5px;overflow:hidden}
+.conf-fill{height:100%;border-radius:20px;background:var(--gradient);transition:width 1s ease}
+.disclaimer{margin-top:8px;font-size:.68rem;color:var(--amber);background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:6px;padding:6px 10px}
+/* Typing */
+.typing-dots{display:flex;gap:4px;align-items:center;padding:4px 0}
+.typing-dots span{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:bounce .9s infinite}
+.typing-dots span:nth-child(2){animation-delay:.15s}
+.typing-dots span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+/* ── Input ── */
+.input-bar{padding:16px 20px;border-top:1px solid var(--border);background:var(--surface);display:flex;gap:10px;align-items:flex-end}
+#query-input{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:10px 14px;color:var(--text);font-family:'Inter',sans-serif;font-size:.875rem;resize:none;min-height:44px;max-height:120px;outline:none;transition:border-color .2s;line-height:1.5}
+#query-input:focus{border-color:var(--accent)}
+#query-input::placeholder{color:var(--muted)}
+#send-btn{background:var(--gradient);border:none;border-radius:12px;width:44px;height:44px;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:opacity .2s;color:#fff}
+#send-btn:hover{opacity:.85}
+#send-btn:disabled{opacity:.4;cursor:not-allowed}
+/* ── Toast ── */
+.toast-container{position:fixed;top:70px;right:20px;z-index:999;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 16px;font-size:.8rem;min-width:220px;animation:slideIn .3s ease;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+.toast.success{border-color:var(--green);color:var(--green)}
+.toast.error{border-color:var(--red);color:var(--red)}
+.toast.info{border-color:var(--accent);color:#818cf8}
+@keyframes slideIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+/* Scrollbar */
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <header>
+    <span style="font-size:1.4rem">⚖️</span>
+    <span class="logo">Mini Legal Advisor</span>
+    <span class="badge badge-rag">RAG</span>
+    <span class="badge badge-mcp">MCP</span>
+    <span class="status-label" id="status-label">Connecting…</span>
+    <span class="status-dot" id="status-dot" style="background:var(--amber);box-shadow:0 0 6px var(--amber)"></span>
+  </header>
+
+  <!-- Sidebar -->
+  <aside>
+    <div class="sidebar-section">
+      <h3>Legal Domain</h3>
+      <div class="domain-grid" id="domain-grid"></div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Quick Questions</h3>
+      <button class="quick-btn" onclick="fillQuery('What are my rights under Article 21 of the Constitution?')">🏛️ Article 21 rights?</button>
+      <button class="quick-btn" onclick="fillQuery('What is the punishment for murder under IPC Section 302?')">⚖️ IPC Section 302?</button>
+      <button class="quick-btn" onclick="fillQuery('How do I file an RTI application?')">📋 How to file RTI?</button>
+      <button class="quick-btn" onclick="fillQuery('What are the grounds for divorce under Hindu Marriage Act?')">👨‍👩‍👧 Grounds for divorce?</button>
+      <button class="quick-btn" onclick="fillQuery('How is gratuity calculated for employees?')">💼 Gratuity calculation?</button>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Upload Document</h3>
+      <div class="upload-area" onclick="document.getElementById('file-input').click()">
+        <div class="upload-icon">📄</div>
+        <p>Click to upload legal document</p>
+        <span>PDF · TXT · DOCX</span>
+        <input type="file" id="file-input" accept=".pdf,.txt,.docx" onchange="handleUpload(event)"/>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Chat Panel -->
+  <main>
+    <div class="chat-area" id="chat-area">
+      <div class="welcome" id="welcome-screen">
+        <div class="welcome-icon">⚖️</div>
+        <h2>Welcome to Mini Legal Advisor</h2>
+        <p>Your AI-powered Indian legal assistant using Retrieval-Augmented Generation and Model Context Protocol for context-aware legal guidance.</p>
+        <div class="welcome-tags">
+          <span class="welcome-tag">🔍 RAG-Powered</span>
+          <span class="welcome-tag">🧠 MCP Sessions</span>
+          <span class="welcome-tag">⚖️ Indian Law</span>
+          <span class="welcome-tag">📚 Multi-Domain</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <textarea id="query-input" rows="1" placeholder="Ask a legal question… (Enter to send, Shift+Enter for newline)"></textarea>
+      <button id="send-btn" onclick="sendQuery()" title="Send">➤</button>
+    </div>
+  </main>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────────
+const API_BASE = "http://localhost:8000";
+const DOMAINS = ["General","Criminal","Civil","Corporate","Family","Property","Labour","Constitutional"];
+let activeDomain = "General";
+let sessionId = localStorage.getItem("legal_session_id") || crypto.randomUUID();
+localStorage.setItem("legal_session_id", sessionId);
+
+// ── Offline knowledge base ──────────────────────────────────────────
+const DEMO_KB = {
+  "article 21": {
+    answer: "Article 21 of the Constitution of India guarantees the Protection of Life and Personal Liberty. It states: 'No person shall be deprived of his life or personal liberty except according to procedure established by law.'\n\nThe Supreme Court has expanded this to include: Right to live with dignity, Right to privacy (K.S. Puttaswamy v. UOI 2017), Right to livelihood, Right to health, Right to education, Right to speedy trial, and Right to a clean environment.",
+    sources: [{source:"Constitution of India — Article 21",domain:"Constitutional"}],
+    confidence: 0.88
+  },
+  "section 302": {
+    answer: "IPC Section 302 — Murder:\nPunishment: Death or imprisonment for life + fine.\n\nSection 300 defines murder as culpable homicide when:\n1. Act done with intention to cause death\n2. Act done to cause bodily injury likely to cause death\n3. Act is imminently dangerous likely to cause death\n\nExceptions: Grave provocation, private defence, public servant acts, sudden fights (no premeditation), victim's consent.",
+    sources: [{source:"Indian Penal Code, Section 302",domain:"Criminal"}],
+    confidence: 0.90
+  },
+  "rti": {
+    answer: "Right to Information Act 2005 — Filing an RTI:\n\n1. Write application to Public Information Officer (PIO) of the relevant department\n2. Pay fee: Rs.10 (Central Govt) by postal order/DD/cash\n3. BPL applicants: No fee\n4. PIO must reply within 30 days (48 hours for life/liberty matters)\n5. First appeal: Within 30 days to senior officer\n6. Second appeal: Within 90 days to Central/State Information Commission\n7. Penalty for non-response: Rs.250/day up to Rs.25,000",
+    sources: [{source:"Right to Information Act, 2005",domain:"Constitutional"}],
+    confidence: 0.87
+  },
+  "divorce": {
+    answer: "Hindu Marriage Act 1955 — Grounds for Divorce (Section 13):\n\n• Adultery — voluntary sexual intercourse outside marriage\n• Cruelty — physical or mental\n• Desertion — abandonment for 2+ continuous years\n• Conversion — to another religion\n• Unsoundness of mind / mental disorder\n• Leprosy (incurable)\n• Venereal disease (communicable)\n• Renunciation of the world\n• Presumption of death (7+ years missing)\n\nMutual Consent Divorce (Section 13B): 1 year separation + 6 month cooling period. Both parties must consent.",
+    sources: [{source:"Hindu Marriage Act, 1955",domain:"Family"}],
+    confidence: 0.86
+  },
+  "gratuity": {
+    answer: "Payment of Gratuity Act 1972 — Calculation:\n\nFormula: Last Drawn Salary × 15/26 × Years of Service\n\n• Minimum 5 years continuous service required (except death/disability)\n• Maximum gratuity: Rs. 20 lakhs (tax exempt up to this limit)\n• 'Salary' = Basic + DA\n• 15 days salary for each year; 26 = working days in a month\n\nExample: Salary Rs.50,000, 10 years service:\nGratuity = 50,000 × 15/26 × 10 = Rs.2,88,461",
+    sources: [{source:"Payment of Gratuity Act, 1972",domain:"Labour"}],
+    confidence: 0.89
+  },
+  "default": {
+    answer: "I'm running in offline demo mode. The backend server at localhost:8000 is not reachable.\n\nI can still answer common questions about:\n• Article 21 rights\n• IPC Section 302 (Murder)\n• RTI filing process\n• Hindu Marriage Act — divorce grounds\n• Gratuity calculation\n\nPlease start the backend with:\n  cd backend\n  uvicorn main:app --reload --port 8000\n\nOr ask one of the quick questions in the sidebar.",
+    sources: [{source:"Offline Demo Mode",domain:"General"}],
+    confidence: 0.3
+  }
+};
+
+function getDemoAnswer(query) {
+  const q = query.toLowerCase();
+  if (q.includes("article 21") || q.includes("life") && q.includes("liberty")) return DEMO_KB["article 21"];
+  if (q.includes("302") || q.includes("murder")) return DEMO_KB["section 302"];
+  if (q.includes("rti") || q.includes("right to information")) return DEMO_KB["rti"];
+  if (q.includes("divorce") || q.includes("marriage")) return DEMO_KB["divorce"];
+  if (q.includes("gratuity") || q.includes("salary") && q.includes("year")) return DEMO_KB["gratuity"];
+  return DEMO_KB["default"];
+}
+
+// ── Domain Buttons ──────────────────────────────────────────────────
+function renderDomains() {
+  const grid = document.getElementById("domain-grid");
+  DOMAINS.forEach(d => {
+    const btn = document.createElement("button");
+    btn.className = "domain-btn" + (d === activeDomain ? " active" : "");
+    btn.textContent = d;
+    btn.onclick = () => {
+      document.querySelectorAll(".domain-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeDomain = d;
+      showToast(`Domain: ${d}`, "info");
+    };
+    grid.appendChild(btn);
+  });
+}
+
+// ── Health Check ────────────────────────────────────────────────────
+let backendOnline = false;
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API_BASE}/health`, {signal: AbortSignal.timeout(3000)});
+    if (r.ok) {
+      backendOnline = true;
+      document.getElementById("status-dot").style.cssText = "background:var(--green);box-shadow:0 0 6px var(--green)";
+      document.getElementById("status-label").textContent = "Online";
+    }
+  } catch {
+    backendOnline = false;
+    document.getElementById("status-dot").style.cssText = "background:var(--amber);box-shadow:0 0 6px var(--amber)";
+    document.getElementById("status-label").textContent = "Offline (demo)";
+  }
+}
+
+// ── Chat ────────────────────────────────────────────────────────────
+function hideWelcome() {
+  const w = document.getElementById("welcome-screen");
+  if (w) w.remove();
+}
+
+function addUserMsg(text) {
+  hideWelcome();
+  const div = document.createElement("div");
+  div.className = "msg user";
+  div.innerHTML = `<div class="avatar user">👤</div><div class="bubble">${escHtml(text)}</div>`;
+  document.getElementById("chat-area").appendChild(div);
+  scrollBottom();
+}
+
+function addTyping() {
+  const div = document.createElement("div");
+  div.className = "msg ai";
+  div.id = "typing-msg";
+  div.innerHTML = `<div class="avatar ai">⚖️</div><div class="bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+  document.getElementById("chat-area").appendChild(div);
+  scrollBottom();
+}
+
+function removeTyping() {
+  const t = document.getElementById("typing-msg");
+  if (t) t.remove();
+}
+
+function addAiMsg(data) {
+  removeTyping();
+  const pct = Math.round((data.confidence || 0) * 100);
+  const colClass = pct >= 70 ? "var(--green)" : pct >= 40 ? "var(--amber)" : "var(--red)";
+
+  let sourcesHtml = "";
+  if (data.sources && data.sources.length) {
+    const items = data.sources.map(s =>
+      `<div class="source-item"><strong>${escHtml(s.source)}</strong> <span>[${escHtml(s.domain||"")}]</span></div>`
+    ).join("");
+    sourcesHtml = `<div class="sources-box"><h4>📚 Sources</h4>${items}</div>`;
+  }
+
+  const div = document.createElement("div");
+  div.className = "msg ai";
+  div.innerHTML = `
+    <div class="avatar ai">⚖️</div>
+    <div class="bubble">
+      <div class="answer-text">${escHtml(data.answer)}</div>
+      ${sourcesHtml}
+      <div class="confidence-bar">
+        <div class="conf-header"><span>Confidence</span><span style="color:${colClass}">${pct}%</span></div>
+        <div class="conf-track"><div class="conf-fill" style="width:0%;background:${colClass}" data-pct="${pct}"></div></div>
+      </div>
+      <div class="disclaimer">⚠️ ${escHtml(data.disclaimer || "For informational purposes only. Consult a qualified advocate for formal legal advice.")}</div>
+    </div>`;
+  document.getElementById("chat-area").appendChild(div);
+  scrollBottom();
+  // Animate confidence bar
+  setTimeout(() => {
+    const fill = div.querySelector(".conf-fill");
+    if (fill) fill.style.width = fill.dataset.pct + "%";
+  }, 100);
+}
+
+async function sendQuery() {
+  const input = document.getElementById("query-input");
+  const query = input.value.trim();
+  if (!query) return;
+
+  input.value = "";
+  autoResizeInput();
+  document.getElementById("send-btn").disabled = true;
+
+  addUserMsg(query);
+  addTyping();
+
+  if (!backendOnline) {
+    await new Promise(r => setTimeout(r, 900));
+    const demo = getDemoAnswer(query);
+    addAiMsg({
+      answer: demo.answer,
+      sources: demo.sources,
+      confidence: demo.confidence,
+      disclaimer: "Running in offline demo mode. Start the backend for full AI responses.",
+      legal_domain: activeDomain
+    });
+    document.getElementById("send-btn").disabled = false;
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/query`, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({query, session_id: sessionId, legal_domain: activeDomain})
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    addAiMsg(data);
+  } catch (err) {
+    removeTyping();
+    showToast("Backend error — switching to demo mode.", "error");
+    backendOnline = false;
+    const demo = getDemoAnswer(query);
+    addAiMsg({answer: demo.answer, sources: demo.sources, confidence: demo.confidence,
+      disclaimer: "Offline demo response. Restart backend for full AI."});
+  } finally {
+    document.getElementById("send-btn").disabled = false;
+    input.focus();
+  }
+}
+
+// ── Upload ──────────────────────────────────────────────────────────
+async function handleUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!backendOnline) { showToast("Backend offline — upload unavailable.", "error"); return; }
+  showToast(`Uploading ${file.name}…`, "info");
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    const res = await fetch(`${API_BASE}/upload-document`, {method:"POST", body:fd});
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    showToast(`✅ Indexed ${data.chunks} chunks from ${data.filename}`, "success");
+  } catch (err) {
+    showToast(`Upload failed: ${err.message}`, "error");
+  }
+  e.target.value = "";
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────
+function fillQuery(text) {
+  const inp = document.getElementById("query-input");
+  inp.value = text;
+  inp.focus();
+  autoResizeInput();
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function scrollBottom() {
+  const ca = document.getElementById("chat-area");
+  ca.scrollTop = ca.scrollHeight;
+}
+
+function autoResizeInput() {
+  const el = document.getElementById("query-input");
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 120) + "px";
+}
+
+function showToast(msg, type="info") {
+  const c = document.getElementById("toast-container");
+  const t = document.createElement("div");
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// ── Input key handler ────────────────────────────────────────────────
+document.getElementById("query-input").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendQuery(); }
+});
+document.getElementById("query-input").addEventListener("input", autoResizeInput);
+
+// ── Init ─────────────────────────────────────────────────────────────
+renderDomains();
+checkHealth();
+setInterval(checkHealth, 15000);
+</script>
+</body>
+</html>
